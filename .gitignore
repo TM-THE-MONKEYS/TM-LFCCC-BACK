@@ -14,6 +14,7 @@ build/
 venv/
 env/
 backend/.venv/
+backend/.venv-ci/
 
 # Environment & secrets
 .env
