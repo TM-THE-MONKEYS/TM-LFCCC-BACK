@@ -14,12 +14,16 @@ build/
 venv/
 env/
 backend/.venv/
+backend/.venv-ci/
 
 # Environment & secrets
 .env
 .env.local
 !.env.example
 !.env.local.example
+!deploy/.env.prod.example
+deploy/.env
+deploy/.env.prod
 
 # Database
 *.db
@@ -53,6 +57,7 @@ Thumbs.db
 
 # Docker
 *.log
+backend/docker-compose.override.yml
 
 # Cursor / local agent config
 .agents/
