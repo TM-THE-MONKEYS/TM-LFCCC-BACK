@@ -61,6 +61,7 @@ sudo usermod -aG docker "$USER"   # relogue depois
    | `ALLOWED_HOSTS` | `IP_DA_VM,127.0.0.1` (e hostname se houver) |
    | `CORS_ORIGINS` | `http://IP_DA_VM` |
    | `APP_TAG` | `latest` ou sha publicado pelo CI |
+   | `BACK_TAG` / `FRONT_TAG` | (opcionais) tag só do back / só do front; vazias = `APP_TAG` |
 
 5. Tornar scripts executáveis (se o clone veio do Windows):
 
@@ -100,7 +101,7 @@ Defaults seguros já no compose:
 - `ENVIRONMENT=production`, `CREATE_TABLES_ON_STARTUP=false`
 - `PUBLIC_BASE_URL=` (vazio → `imageUrl` relativo)
 - `FORWARDED_ALLOW_IPS=172.28.0.0/16` (= `VITRINE_SUBNET`)
-- Imagens: `ghcr.io/tm-the-monkeys/tm-lfccc-{back,front}:${APP_TAG}`
+- Imagens: `ghcr.io/tm-the-monkeys/tm-lfccc-back:${BACK_TAG:-$APP_TAG}` e `tm-lfccc-front:${FRONT_TAG:-$APP_TAG}`
 
 ---
 
