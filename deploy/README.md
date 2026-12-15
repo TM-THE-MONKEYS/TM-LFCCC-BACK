@@ -62,6 +62,7 @@ sudo usermod -aG docker "$USER"   # relogue depois
    | `CORS_ORIGINS` | `http://IP_DA_VM` |
    | `APP_TAG` | `latest` ou sha publicado pelo CI |
    | `BACK_TAG` / `FRONT_TAG` | (opcionais) tag só do back / só do front; vazias = `APP_TAG` |
+   | `VOLUNTEER_MAX_DISCOUNT_PERCENT` | (opcional) desconto máximo da voluntária, em %; padrão `20`. Admin sem limite |
 
 5. Tornar scripts executáveis (se o clone veio do Windows):
 

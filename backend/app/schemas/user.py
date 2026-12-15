@@ -92,6 +92,12 @@ class UserResponse(CamelModel):
     created_at: DatetimeISO
 
 
+class MeResponse(UserResponse):
+    """GET /auth/me: o usuário + limites que a tela precisa conhecer."""
+
+    max_discount_percent: float
+
+
 class LoginRequest(CamelModel):
     # EmailStr-equivalent (format + normalize); special-use domains allowed for local/dev.
     email: NormalizedEmail = Field(examples=["admin@vitrine.local"])
