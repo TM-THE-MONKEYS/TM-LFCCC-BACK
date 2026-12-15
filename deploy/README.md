@@ -61,6 +61,7 @@ sudo usermod -aG docker "$USER"   # relogue depois
    | `ALLOWED_HOSTS` | `IP_DA_VM,127.0.0.1` (e hostname se houver) |
    | `CORS_ORIGINS` | `http://IP_DA_VM` |
    | `APP_TAG` | `latest` ou sha publicado pelo CI |
+   | `BACK_TAG` / `FRONT_TAG` | (opcionais) tag só do back / só do front; vazias = `APP_TAG` |
 
 5. Tornar scripts executáveis (se o clone veio do Windows):
 
@@ -100,7 +101,7 @@ Defaults seguros já no compose:
 - `ENVIRONMENT=production`, `CREATE_TABLES_ON_STARTUP=false`
 - `PUBLIC_BASE_URL=` (vazio → `imageUrl` relativo)
 - `FORWARDED_ALLOW_IPS=172.28.0.0/16` (= `VITRINE_SUBNET`)
-- Imagens: `ghcr.io/tm-the-monkeys/tm-lfccc-{back,front}:${APP_TAG}`
+- Imagens: `ghcr.io/tm-the-monkeys/tm-lfccc-back:${BACK_TAG:-$APP_TAG}` e `tm-lfccc-front:${FRONT_TAG:-$APP_TAG}`
 
 ---
 
@@ -114,6 +115,52 @@ Defaults seguros já no compose:
    ```
 
 O serviço `migrate` roda de novo (Alembic idempotente) antes da API ficar healthy.
+
+---
+
+## Servidor do cliente (WSL2) — instalar e atualizar
+
+O servidor do bazar é um Windows 11 Home com Ubuntu 24.04 no WSL2. Os scripts
+ficam em [`ops/`](ops/):
+
+| Script | Onde roda | Para quê |
+|---|---|---|
+| `preparar-host-wsl.ps1` | PowerShell (Admin) no Windows | instala WSL2/Ubuntu, rede espelhada para a LAN, firewall e tarefa agendada `LFCCC-WSL` que sobe tudo ao ligar o PC |
+| `instalar-lfccc.sh` | Ubuntu | primeira instalação em `/opt/lfccc` (Docker, clone, `.env` com segredos gerados, imagens, admin) |
+| `atualizar-lfccc.sh` | Ubuntu | atualização com backup e volta automática |
+
+**Antes de usar**, copie o script para `/opt/lfccc` (ele é chamado de lá):
+
+```bash
+sudo cp /opt/lfccc/TM-LFCCC-BACK/deploy/ops/atualizar-lfccc.sh /opt/lfccc/
+```
+
+**Atualizar** (as tags são os 7 primeiros caracteres do commit publicado pelo CI de cada repositório):
+
+```bash
+sudo bash /opt/lfccc/atualizar-lfccc.sh <TAG_BACK> <TAG_FRONT>
+```
+
+O script:
+
+1. faz backup do banco, das fotos e do `.env` em `/opt/lfccc/backups-atualizacao` (guarda os 10 mais recentes);
+2. atualiza o repositório (`git reset --hard` na branch; alterações locais viram um `.patch` no backup);
+3. baixa as imagens das tags pedidas (pede token `read:packages` se o GHCR exigir);
+4. guarda a versão em uso como `:anterior` e marca a nova como `:prod` (`APP_TAG=prod`);
+5. sobe, espera API e front ficarem saudáveis e, se falhar, **volta sozinho** para a anterior.
+
+Outros comandos:
+
+```bash
+sudo bash /opt/lfccc/atualizar-lfccc.sh --status   # versões instaladas e containers
+sudo bash /opt/lfccc/atualizar-lfccc.sh --voltar   # volta para a versão anterior
+```
+
+> Neste servidor deixe `BACK_TAG`/`FRONT_TAG` **vazias** no `.env`: os scripts
+> usam `APP_TAG=prod`, e essas variáveis teriam prioridade sobre ele.
+>
+> `--voltar` troca só as imagens. Se a versão nova alterou o banco, restaure o
+> `banco-*.sql.gz` do backup (ver "Backup e restore básico").
 
 ---
 

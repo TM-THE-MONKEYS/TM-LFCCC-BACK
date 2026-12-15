@@ -13,7 +13,7 @@ if [[ "${USE_LOCAL_BUILD:-0}" == "1" ]]; then
   echo "==> Build local (USE_LOCAL_BUILD=1)…"
   compose build
 else
-  echo "==> Pull imagens (APP_TAG=${APP_TAG:-latest})…"
+  echo "==> Pull imagens (back=${BACK_TAG:-${APP_TAG:-latest}} front=${FRONT_TAG:-${APP_TAG:-latest}})…"
   compose pull
 fi
 
