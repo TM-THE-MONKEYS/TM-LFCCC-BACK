@@ -149,6 +149,7 @@ class ProductResponse(ProductPublicResponse):
 
 class StockPatchInput(CamelModel):
     delta: int
+    reason: str | None = Field(default=None, max_length=500)
 
     @field_validator("delta")
     @classmethod
@@ -156,3 +157,18 @@ class StockPatchInput(CamelModel):
         if v == 0:
             raise ValueError("Delta de estoque não pode ser zero")
         return v
+
+
+class StockAdjustmentResponse(CamelModel):
+    """Registro de auditoria de um ajuste manual de estoque."""
+
+    id: str
+    product_id: str | None = None
+    product_name: str
+    user_id: str | None = None
+    user_email: str
+    delta: int
+    quantity_before: int
+    quantity_after: int
+    reason: str | None = None
+    created_at: DatetimeISO

@@ -9,8 +9,9 @@ from app.exceptions.domain import ForbiddenError, UnauthorizedError
 from app.exceptions.handlers import error_response
 from app.models.user import User
 from app.schemas.common import StandardResponse
-from app.schemas.user import LoginRequest, TokenResponse, UserResponse
+from app.schemas.user import LoginRequest, MeResponse, TokenResponse, UserResponse
 from app.services.auth_service import AuthService, normalize_email
+from app.services.sale_service import SaleService
 
 router = APIRouter()
 
@@ -50,7 +51,7 @@ def login(data: LoginRequest, request: Request, db: Session = Depends(get_db)):
 
 @router.get(
     "/me",
-    response_model=StandardResponse[UserResponse],
+    response_model=StandardResponse[MeResponse],
     summary="Usuário autenticado atual",
     operation_id="get_me",
     responses={401: OPENAPI_ERRORS[401]},
@@ -58,5 +59,8 @@ def login(data: LoginRequest, request: Request, db: Session = Depends(get_db)):
 def me(current_user: User = Depends(get_current_user)):
     return StandardResponse(
         message="Usuário autenticado.",
-        data=UserResponse.model_validate(current_user),
+        data=MeResponse(
+            **UserResponse.model_validate(current_user).model_dump(),
+            max_discount_percent=float(SaleService.max_discount_for(current_user.role)),
+        ),
     )

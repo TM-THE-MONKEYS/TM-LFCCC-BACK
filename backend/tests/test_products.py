@@ -162,12 +162,12 @@ def test_delete_product_then_get_returns_404(client, created_product, admin_head
 # ── Stock patch ───────────────────────────────────────────────────────────────
 
 
-def test_patch_stock_decrements(client, created_product, operator_headers):
+def test_patch_stock_decrements(client, created_product, admin_headers):
     initial_qty = created_product["quantity"]
     r = client.patch(
         f"{BASE}/{created_product['id']}/stock",
         json={"delta": -3},
-        headers=operator_headers,
+        headers=admin_headers,
     )
     assert r.status_code == 200
     assert r.json()["data"]["quantity"] == initial_qty - 3

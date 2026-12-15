@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 from fastapi import UploadFile
 from PIL import Image, UnidentifiedImageError
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -11,6 +12,8 @@ from app.core.config import get_settings
 from app.core.database import on_commit, on_rollback
 from app.exceptions import ConflictError, InsufficientStockError, NotFoundError, UnprocessableError
 from app.models.product import Product
+from app.models.stock_adjustment import StockAdjustment
+from app.models.user import User
 from app.repositories.product_repository import ProductRepository
 from app.schemas.product import ProductInput, ProductPatchInput
 from app.storage.local import LocalStorage
@@ -124,7 +127,18 @@ class ProductService:
 
     # ── Stock patch ───────────────────────────────────────────────────────────
 
-    def patch_stock(self, product_id: str, delta: int) -> Product:
+    def patch_stock(
+        self,
+        product_id: str,
+        delta: int,
+        *,
+        actor: User,
+        reason: str | None = None,
+    ) -> Product:
+        """Ajuste manual (admin) com registro de auditoria na mesma transação.
+
+        Vendas e cancelamentos mexem no estoque pelo repositório, sem passar aqui.
+        """
         product = self.get_by_id(product_id)
         updated = self._repo.update_stock(product_id, delta)
         if updated is None:
@@ -132,7 +146,35 @@ class ProductService:
                 f"Estoque insuficiente para ajuste. "
                 f"Disponível: {product.quantity}, ajuste solicitado: {delta}."
             )
+        # UPDATE atômico aplica exatamente `delta`: o "antes" sai do "depois".
+        quantity_after = updated.quantity
+        cleaned_reason = (reason or "").strip() or None
+        self._db.add(
+            StockAdjustment(
+                id=str(uuid.uuid4()),
+                product_id=updated.id,
+                product_name=updated.name,
+                user_id=actor.id,
+                user_email=actor.email,
+                delta=delta,
+                quantity_before=quantity_after - delta,
+                quantity_after=quantity_after,
+                reason=cleaned_reason,
+                created_at=datetime.now(UTC),
+            )
+        )
+        self._db.flush()
         return updated
+
+    def list_stock_adjustments(self, product_id: str, limit: int = 100) -> list[StockAdjustment]:
+        self.get_by_id(product_id)
+        stmt = (
+            select(StockAdjustment)
+            .where(StockAdjustment.product_id == product_id)
+            .order_by(desc(StockAdjustment.created_at))
+            .limit(limit)
+        )
+        return list(self._db.scalars(stmt).all())
 
     # ── Image upload ──────────────────────────────────────────────────────────
 

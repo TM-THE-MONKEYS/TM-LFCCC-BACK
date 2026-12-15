@@ -13,6 +13,7 @@ from app.schemas.product import (
     ProductPatchInput,
     ProductPublicResponse,
     ProductResponse,
+    StockAdjustmentResponse,
     StockPatchInput,
 )
 from app.services.product_service import ProductService
@@ -157,8 +158,8 @@ def delete_product(
 
 @router.patch(
     "/{product_id}/stock",
-    response_model=StandardResponse[ProductPublicResponse | ProductResponse],
-    summary="Ajustar estoque (delta)",
+    response_model=StandardResponse[ProductResponse],
+    summary="Ajustar estoque (delta) — só admin, com auditoria",
     operation_id="patch_product_stock",
     responses=OPENAPI_ERRORS,
 )
@@ -166,15 +167,35 @@ def patch_stock(
     product_id: UUID,
     data: StockPatchInput,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(UserRole.admin, UserRole.operator)),
+    current_user: User = Depends(require_role(UserRole.admin)),
 ):
-    product = ProductService(db).patch_stock(str(product_id), data.delta)
-    # Operator: ProductPublicResponse (sem costPrice). Admin: ProductResponse.
-    if current_user.role == UserRole.admin.value:
-        payload: ProductPublicResponse | ProductResponse = ProductResponse.model_validate(product)
-    else:
-        payload = ProductPublicResponse.model_validate(product)
-    return StandardResponse(message="Estoque atualizado com sucesso.", data=payload)
+    """Ajuste manual de estoque (só admin), registrado em stock_adjustments."""
+    product = ProductService(db).patch_stock(
+        str(product_id), data.delta, actor=current_user, reason=data.reason
+    )
+    return StandardResponse(
+        message="Estoque atualizado com sucesso.",
+        data=ProductResponse.model_validate(product),
+    )
+
+
+@router.get(
+    "/{product_id}/stock-adjustments",
+    response_model=StandardResponse[list[StockAdjustmentResponse]],
+    summary="Histórico de ajustes manuais de estoque (admin)",
+    operation_id="list_stock_adjustments",
+    responses=OPENAPI_ERRORS,
+)
+def list_stock_adjustments(
+    product_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role(UserRole.admin)),
+):
+    items = ProductService(db).list_stock_adjustments(str(product_id))
+    return StandardResponse(
+        message="Ajustes listados com sucesso.",
+        data=[StockAdjustmentResponse.model_validate(a) for a in items],
+    )
 
 
 @router.post(
