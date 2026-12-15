@@ -1,3 +1,4 @@
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -41,6 +42,8 @@ class Settings(BaseSettings):
     JWT_EXPIRE_MINUTES: int = Field(default=60, ge=1)
     CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000,http://localhost:8080"
     APP_TIMEZONE: str = "America/Sao_Paulo"
+    # Desconto máximo (%) que operador/voluntária pode dar numa venda. Admin não tem limite.
+    VOLUNTEER_MAX_DISCOUNT_PERCENT: Decimal = Field(default=Decimal("20"), ge=0, le=100)
     UPLOAD_DIR: str = "uploads"
     # Vazio → imageUrl relativo (/uploads/...), resolvido pela origem que o navegador usou
     # (IP ou hostname na LAN). Defina só se as imagens vierem de outra origem/CDN.

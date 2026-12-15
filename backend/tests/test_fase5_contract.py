@@ -110,14 +110,13 @@ def test_manage_requires_admin(client, created_product, operator_headers):
     assert r.status_code == 403
 
 
-def test_operator_stock_response_has_no_cost_price(client, created_product, operator_headers):
+def test_operator_cannot_patch_stock(client, created_product, operator_headers):
     r = client.patch(
         f"{PRODUCTS}/{created_product['id']}/stock",
         json={"delta": 1},
         headers=operator_headers,
     )
-    assert r.status_code == 200
-    assert "costPrice" not in r.json()["data"]
+    assert r.status_code == 403
 
 
 def test_admin_stock_response_has_cost_price(client, created_product, admin_headers):

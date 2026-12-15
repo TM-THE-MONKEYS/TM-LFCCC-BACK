@@ -4,9 +4,16 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.enums import UserRole
 from app.core.money import quantize_money
-from app.exceptions import ConflictError, InsufficientStockError, NotFoundError, UnprocessableError
+from app.exceptions import (
+    ConflictError,
+    ForbiddenError,
+    InsufficientStockError,
+    NotFoundError,
+    UnprocessableError,
+)
 from app.models.product import Product
 from app.models.sale import Sale
 from app.repositories.product_repository import ProductRepository
@@ -72,6 +79,23 @@ class SaleService:
                 raise UnprocessableError(f"Cor '{data.color}' não disponível para este produto.")
 
     @staticmethod
+    def max_discount_for(actor_role: str) -> Decimal:
+        """Desconto máximo (%) por papel: admin sem limite; operador até a configuração."""
+        if actor_role == UserRole.admin.value:
+            return Decimal("100")
+        return quantize_money(get_settings().VOLUNTEER_MAX_DISCOUNT_PERCENT)
+
+    @classmethod
+    def _validate_discount(cls, data: SaleInput, actor_role: str) -> None:
+        limit = cls.max_discount_for(actor_role)
+        if quantize_money(data.discount) > limit:
+            shown = f"{limit.normalize():f}".replace(".", ",")
+            raise ForbiddenError(
+                f"Desconto acima do permitido para voluntárias (máximo {shown}%). "
+                "Peça para a coordenação registrar esta venda."
+            )
+
+    @staticmethod
     def calculate_total(unit_price: Decimal, quantity: int, discount: Decimal) -> Decimal:
         """total = unit × qty × (1 − discount/100), quantizado ao centavo."""
         unit = quantize_money(unit_price)
@@ -88,6 +112,7 @@ class SaleService:
             raise ConflictError("Produto inativo não pode ser vendido.")
 
         self._validate_variant(product, data)
+        self._validate_discount(data, actor_role)
 
         product_id = product.id
         available = product.quantity
