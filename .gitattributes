@@ -1,0 +1,7 @@
+# Shell scripts for Ubuntu VM must stay LF even when edited on Windows.
+deploy/scripts/*.sh text eol=lf
+deploy/**/*.yml text eol=lf
+deploy/**/*.yaml text eol=lf
+# Scripts do servidor do cliente (WSL2): .sh em LF, .ps1 em CRLF (PowerShell 5.1).
+deploy/ops/*.sh text eol=lf
+deploy/ops/*.ps1 text eol=crlf
