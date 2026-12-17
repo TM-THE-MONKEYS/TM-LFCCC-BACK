@@ -320,6 +320,7 @@ export interface SaleResponse {
   size: string | null;
   color: string | null;
   notes: string | null;
+  checkoutId: string | null; // peças fechadas juntas na tela Caixa; null = venda avulsa
   cancelledAt: string | null;
   createdAt: string;
 }
@@ -329,6 +330,47 @@ export interface SaleResponse {
 //   GET    /sales/{id}               → autenticado
 //   POST   /sales                    → admin|operator → 201
 //   POST   /sales/{id}/cancel        → admin → StandardResponse<SaleResponse>; restaura estoque; 2º → 409
+//   POST   /sales/checkout/{checkoutId}/cancel → admin → StandardResponse<CheckoutCancelResponse>;
+//          cancela todas as peças ativas da venda do caixa e restaura estoque; nada a cancelar → 409
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Caixa — /api/v1/checkout  (admin|operator)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type CheckoutMode = 'venda' | 'doacao';
+
+export interface CheckoutInput {
+  mode: CheckoutMode;
+  items: { productId: string; quantity: number }[]; // 1..100; mesmo produto repetido é somado
+  discount?: number; // % para todas as peças (venda); doação → 422 se > 0; operator ≤ limite
+  paymentMethod?: PaymentMethod; // obrigatório na venda
+  amountReceived?: number; // dinheiro: menor que o total → 422; resposta traz o troco
+  customerName?: string;
+  recipientName?: string; // doação
+  notes?: string;
+}
+
+export interface CheckoutResponse {
+  checkoutId: string;
+  mode: CheckoutMode;
+  itemsCount: number;
+  subtotal: number; // soma pelo preço de cada peça (promoção já aplicada), antes do desconto
+  discount: number;
+  total: number; // venda: entra no caixa; doação: sempre 0
+  amountReceived: number | null;
+  change: number | null;
+  sales: SaleResponse[]; // venda: uma linha por produto, todas com o mesmo checkoutId
+  donation: DonationResponse | null; // doação: direction "doada", valor das peças só informativo
+}
+
+export interface CheckoutCancelResponse {
+  checkoutId: string;
+  cancelledCount: number;
+  sales: SaleResponse[];
+}
+
+// Authz:
+//   POST   /checkout                 → admin|operator → 201; tudo ou nada (estoque, inativo, desconto)
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Doações — /api/v1/donations  (admin only)

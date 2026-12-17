@@ -36,5 +36,6 @@ class SaleResponse(CamelModel):
     size: str | None = None
     color: str | None = None
     notes: str | None = None
+    checkout_id: str | None = None
     cancelled_at: DatetimeISO | None = None
     created_at: DatetimeISO

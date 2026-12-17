@@ -87,8 +87,12 @@ class SaleService:
 
     @classmethod
     def _validate_discount(cls, data: SaleInput, actor_role: str) -> None:
+        cls.check_discount(data.discount, actor_role)
+
+    @classmethod
+    def check_discount(cls, discount: Decimal, actor_role: str) -> None:
         limit = cls.max_discount_for(actor_role)
-        if quantize_money(data.discount) > limit:
+        if quantize_money(discount) > limit:
             shown = f"{limit.normalize():f}".replace(".", ",")
             raise ForbiddenError(
                 f"Desconto acima do permitido para voluntárias (máximo {shown}%). "
@@ -152,6 +156,25 @@ class SaleService:
             )
 
         return sale
+
+    def cancel_checkout(self, checkout_id: str) -> list[Sale]:
+        """Cancela todas as peças ainda ativas de uma venda do caixa e devolve o estoque (admin)."""
+        sales = self._sale_repo.list_by_checkout(checkout_id)
+        if not sales:
+            raise NotFoundError(f"Venda do caixa '{checkout_id}' não encontrada.")
+        now = datetime.now(UTC)
+        cancelled = 0
+        for sale in sales:
+            if not self._sale_repo.mark_cancelled_atomic(sale.id, now):
+                continue  # peça já cancelada antes (avulsa)
+            cancelled += 1
+            if sale.product_id and sale.quantity > 0:
+                self._product_repo.increment_stock_atomic(sale.product_id, sale.quantity)
+        if cancelled == 0:
+            raise ConflictError("Venda já cancelada.")
+        for sale in sales:
+            self._db.refresh(sale)
+        return sales
 
     def cancel(self, sale_id: str) -> Sale:
         """Cancel/refund a sale and restore stock (admin)."""
