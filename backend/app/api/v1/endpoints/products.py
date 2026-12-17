@@ -1,9 +1,9 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, Path, Query, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, require_role
+from app.api.deps import get_current_user, get_db, require_role
 from app.api.openapi_responses import OPENAPI_ERRORS
 from app.core.enums import ProductCategory, UserRole
 from app.models.user import User
@@ -58,6 +58,25 @@ def list_products(
         message="Produtos listados com sucesso.",
         data=[ProductPublicResponse.model_validate(p) for p in items],
         meta=PaginationMeta(total=total, skip=skip, limit=limit),
+    )
+
+
+@router.get(
+    "/by-sku/{sku}",
+    response_model=StandardResponse[ProductPublicResponse],
+    summary="Busca exata por SKU (leitor de código de barras)",
+    operation_id="get_product_by_sku",
+    responses=OPENAPI_ERRORS,
+)
+def get_product_by_sku(
+    sku: str = Path(min_length=1, max_length=100),
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """Usado ao bipar a etiqueta. Inclui inativos (campo isActive) para a tela avisar."""
+    return StandardResponse(
+        message="Produto encontrado.",
+        data=ProductPublicResponse.model_validate(ProductService(db).get_by_sku(sku)),
     )
 
 

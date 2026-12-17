@@ -8,6 +8,7 @@ from app.api.deps import get_current_user, get_db, require_role
 from app.api.openapi_responses import OPENAPI_ERRORS
 from app.core.enums import PaymentMethod, UserRole
 from app.models.user import User
+from app.schemas.checkout import CheckoutCancelResponse
 from app.schemas.common import ListResponse, PaginationMeta, StandardResponse
 from app.schemas.sale import SaleInput, SaleResponse
 from app.services.sale_service import SaleService
@@ -103,4 +104,27 @@ def cancel_sale(
     return StandardResponse(
         message="Venda cancelada e estoque restaurado.",
         data=SaleResponse.model_validate(SaleService(db).cancel(str(sale_id))),
+    )
+
+
+@router.post(
+    "/checkout/{checkout_id}/cancel",
+    response_model=StandardResponse[CheckoutCancelResponse],
+    summary="Cancelar a venda inteira do caixa (todas as peças) e restaurar estoque",
+    operation_id="cancel_checkout_sale",
+    responses=OPENAPI_ERRORS,
+)
+def cancel_checkout_sale(
+    checkout_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role(UserRole.admin)),
+):
+    sales = SaleService(db).cancel_checkout(str(checkout_id))
+    return StandardResponse(
+        message="Venda cancelada e estoque restaurado.",
+        data=CheckoutCancelResponse(
+            checkout_id=str(checkout_id),
+            cancelled_count=len(sales),
+            sales=[SaleResponse.model_validate(s) for s in sales],
+        ),
     )

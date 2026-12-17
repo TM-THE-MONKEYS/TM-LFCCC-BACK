@@ -53,6 +53,9 @@ class Sale(Base):
     size: Mapped[str | None] = mapped_column(String(20), nullable=True)
     color: Mapped[str | None] = mapped_column(String(100), nullable=True)
     notes: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    # Agrupa as peças fechadas juntas no caixa (uma "venda" com várias peças).
+    # Nulo nas vendas avulsas (uma peça) registradas pelo Catálogo.
+    checkout_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     cancelled_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, default=None, index=True
     )

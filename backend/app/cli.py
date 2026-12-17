@@ -4,6 +4,7 @@ Uso (a partir de backend/):
     python -m app.cli create-admin --email admin@vitrine.local --password 'SenhaForte123!'
     python -m app.cli create-user --name Operador --email op@vitrine.local --password 'SenhaForte123!'
     python -m app.cli create-user --name Admin2 --email a2@vitrine.local --password '...' --role admin
+    python -m app.cli reset-password --email admin@vitrine.local   # pede a senha nova (não aparece)
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from datetime import UTC, datetime
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.core.enums import UserRole
-from app.core.security import hash_password
+from app.core.security import assert_password_byte_limit, hash_password, set_password
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
 
@@ -92,6 +93,39 @@ def cmd_create_user(args: argparse.Namespace) -> None:
     )
 
 
+def cmd_reset_password(args: argparse.Namespace) -> None:
+    """Redefine a senha pelo terminal do servidor (ex.: o único admin esqueceu a senha).
+
+    A senha é sempre pedida sem eco, nunca por argumento, para não ficar no histórico do
+    shell. Revoga as sessões abertas do usuário. Não reativa conta desativada.
+    """
+    email_norm = args.email.strip().lower()
+    db = SessionLocal()
+    try:
+        repo = UserRepository(db)
+        user = repo.get_by_email(email_norm)
+        if user is None:
+            print(f"Erro: não existe usuário com o e-mail '{email_norm}'.", file=sys.stderr)
+            sys.exit(1)
+        pwd = _prompt_password()
+        if len(pwd) < 8:
+            print("Erro: a senha deve ter no mínimo 8 caracteres.", file=sys.stderr)
+            sys.exit(1)
+        try:
+            assert_password_byte_limit(pwd)
+        except ValueError as exc:
+            print(f"Erro: {exc}", file=sys.stderr)
+            sys.exit(1)
+        set_password(user, pwd)
+        repo.update(user)
+        db.commit()
+        print(f"Senha redefinida: {email_norm}. As sessões abertas desse usuário foram encerradas.")
+        if not user.is_active:
+            print("Atenção: esta conta está DESATIVADA; reative pela tela Usuários.")
+    finally:
+        db.close()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="CLI Vitrine")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -112,6 +146,12 @@ def build_parser() -> argparse.ArgumentParser:
         choices=[r.value for r in UserRole],
     )
     user.set_defaults(func=cmd_create_user)
+
+    reset = sub.add_parser(
+        "reset-password", help="Redefine a senha de um usuário (pede a nova senha sem eco)"
+    )
+    reset.add_argument("--email", required=True)
+    reset.set_defaults(func=cmd_reset_password)
 
     return parser
 

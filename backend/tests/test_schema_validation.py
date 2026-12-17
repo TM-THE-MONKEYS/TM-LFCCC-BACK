@@ -19,7 +19,7 @@ DONATIONS = "/api/v1/donations"
         {"quantity": -1},
         {"promoPrice": -5},
         {"name": ""},
-        {"sku": ""},
+        {"sku": "CAMISA AZUL"},
         {"promoPrice": 100.0, "price": 50.0},  # promo > price
     ],
     ids=[
@@ -28,7 +28,7 @@ DONATIONS = "/api/v1/donations"
         "qty_negative",
         "promo_negative",
         "name_empty",
-        "sku_empty",
+        "sku_invalid",
         "promo_gt_price",
     ],
 )

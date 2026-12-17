@@ -81,3 +81,7 @@ class SaleRepository:
             .values(cancelled_at=cancelled_at)
         )
         return bool(getattr(result, "rowcount", 0))
+
+    def list_by_checkout(self, checkout_id: str) -> list[Sale]:
+        stmt = select(Sale).where(Sale.checkout_id == checkout_id).order_by(Sale.product_name)
+        return list(self.db.scalars(stmt).all())

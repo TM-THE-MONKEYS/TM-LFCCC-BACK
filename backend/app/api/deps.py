@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 # FastAPI dependency_overrides to work correctly).
 from app.core.database import get_db  # noqa: F401 — re-export
 from app.core.enums import UserRole
-from app.core.security import decode_access_token
+from app.core.security import decode_access_token_claims, token_issued_before_password_change
 from app.models.user import User
 
 # ── Auth bearer scheme (auto_error=False so we can handle it ourselves) ───────
@@ -19,8 +19,9 @@ _bearer = HTTPBearer(auto_error=False)
 
 def _resolve_user(token: str, db: Session) -> User:
     """Decode JWT and load the user, raising 401 if invalid."""
-    user_id = decode_access_token(token)
-    if user_id is None:
+    claims = decode_access_token_claims(token)
+    user_id = claims.get("sub") if claims else None
+    if claims is None or not isinstance(user_id, str):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token inválido ou expirado.",
@@ -33,6 +34,11 @@ def _resolve_user(token: str, db: Session) -> User:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuário não encontrado ou inativo.",
+        )
+    if token_issued_before_password_change(claims.get("iat"), user.password_changed_at):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="A senha foi alterada. Entre novamente.",
         )
     return user
 
