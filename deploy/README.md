@@ -216,6 +216,7 @@ Offsite / cópia para outro host: **backlog** (Julio decide depois).
 | `pull` 401/403 GHCR | Sem login ou package privado | `docker login ghcr.io` + PAT `read:packages` |
 | Migrate falhou | DB/senha/URL | `./scripts/migrate.sh` + logs |
 | Imagens não carregam | `PUBLIC_BASE_URL` absoluto errado | Deixe vazio (origem única) |
+| Admin esqueceu a senha | Ninguém consegue redefinir pela tela | `cd /opt/lfccc/TM-LFCCC-BACK/deploy && sudo docker compose exec api python -m app.cli reset-password --email admin@vitrine.local` (pede a senha nova sem mostrar; derruba as sessões abertas dessa conta) |
 
 Dev local (Windows/dev): continue usando `backend/docker-compose.yml` (+ override para publicar `:8000`). **Não** misture com esta pasta `deploy/` no mesmo host sem cuidado com portas/volumes.
 
