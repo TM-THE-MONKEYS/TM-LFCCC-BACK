@@ -47,6 +47,28 @@ def verify_password_or_dummy(plain_password: str, hashed_password: str | None) -
         return False
 
 
+def set_password(user: Any, new_password: str) -> None:
+    """Grava o hash da nova senha e marca a troca, revogando os tokens já emitidos."""
+    user.password_hash = hash_password(new_password)
+    user.password_changed_at = datetime.now(UTC)
+
+
+def token_issued_before_password_change(iat: Any, password_changed_at: datetime | None) -> bool:
+    """True se o token (claim ``iat``, em segundos) é anterior à última troca de senha.
+
+    Compara em segundos inteiros: o ``iat`` do JWT não tem fração, então um login feito
+    no mesmo segundo da troca continua valendo (o front entra de novo logo após trocar).
+    """
+    if password_changed_at is None:
+        return False
+    if not isinstance(iat, int | float):
+        return True
+    changed = password_changed_at
+    if changed.tzinfo is None:  # SQLite devolve datetime sem fuso; gravamos sempre em UTC.
+        changed = changed.replace(tzinfo=UTC)
+    return int(iat) < int(changed.timestamp())
+
+
 def create_access_token(subject: str | Any) -> str:
     now = datetime.now(UTC)
     expire = now + timedelta(minutes=settings.JWT_EXPIRE_MINUTES)
