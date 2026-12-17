@@ -25,7 +25,7 @@ CATEGORY_PREFIX: dict[ProductCategory, str] = {
     ProductCategory.vestido: "VES",
     ProductCategory.saia: "SAI",
     ProductCategory.jaqueta: "JAQ",
-    ProductCategory.calcado: "CAD",
+    ProductCategory.calcado: "CAF",
     ProductCategory.acessorio: "ACE",
     ProductCategory.outro: "OUT",
 }
