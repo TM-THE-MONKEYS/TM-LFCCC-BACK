@@ -155,6 +155,8 @@ Response **200** (`StandardResponse<TokenResponse>`):
 | `GET /sales`, `GET /sales/{id}`             |         |    ✓     |   ✓   |
 | `POST /sales`                               |         |    ✓     |   ✓   |
 | `POST /sales/{id}/cancel`                   |         |          |   ✓   |
+| `POST /checkout` (venda ou doação no caixa) |         |    ✓     |   ✓   |
+| `POST /sales/checkout/{id}/cancel`          |         |          |   ✓   |
 | `unitPriceOverride` em `POST /sales`        |         | ignorado | honrado |
 | CRUD `/donations` + `PATCH`                 |         |          |   ✓   |
 | `GET /reports`                              |         |          |   ✓   |
@@ -237,7 +239,13 @@ Stock:
 | POST   | `/`             | admin\|operator | `201` + `StandardResponse<SaleResponse>`            |
 | POST   | `/{id}/cancel`  | admin           | `StandardResponse<SaleResponse>` — **restaura estoque** |
 
-`SaleResponse` inclui `cancelledAt` (`null` se ativa). Cancelar de novo → **409**.
+| POST   | `/checkout/{checkoutId}/cancel` | admin | `StandardResponse<CheckoutCancelResponse>` — cancela a venda inteira do caixa |
+
+`SaleResponse` inclui `cancelledAt` (`null` se ativa) e `checkoutId` (peças fechadas juntas no Caixa; `null` na venda avulsa). Cancelar de novo → **409**.
+
+#### Caixa — `POST /api/v1/checkout` (admin|operator)
+
+Fecha várias peças de uma vez, **tudo ou nada**. `mode: "venda"` grava uma venda por produto com o mesmo `checkoutId` (preço = promoção, se houver; `discount` % vale para todas e respeita o limite da voluntária; `amountReceived` em dinheiro devolve `change`). `mode: "doacao"` baixa o estoque, grava uma doação `doada` com a lista das peças e o valor delas só como informação (entra em "doações feitas" nos relatórios, nunca na receita) e registra o ajuste de estoque com o motivo "Doação pelo caixa". A voluntária fecha doação só por aqui; `/donations` continua admin only.
 
 ---
 
