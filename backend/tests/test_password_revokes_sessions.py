@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import sessionmaker
 
 from app import cli
 from app.core.config import settings
@@ -136,11 +136,11 @@ def test_cli_reset_password_updates_hash_and_revokes(cli_session, monkeypatch, a
     _answers(monkeypatch, "senha-nova-admin-1", "senha-nova-admin-1")
     cli.main(["reset-password", "--email", admin_user.email.upper()])
 
-    db: Session = cli_session()
-    user = db.get(User, admin_user.id)
-    assert user is not None
-    assert verify_password("senha-nova-admin-1", user.password_hash)
-    assert user.password_changed_at is not None
+    with cli_session() as db:
+        user = db.get(User, admin_user.id)
+        assert user is not None
+        assert verify_password("senha-nova-admin-1", user.password_hash)
+        assert user.password_changed_at is not None
     out = capsys.readouterr().out
     assert "Senha redefinida" in out
     assert "senha-nova-admin-1" not in out
@@ -173,11 +173,12 @@ def test_cli_reset_password_too_long(cli_session, monkeypatch, admin_user):
 
 
 def test_cli_reset_password_warns_inactive(cli_session, monkeypatch, operator_user, capsys):
-    db: Session = cli_session()
-    user = db.get(User, operator_user.id)
-    assert user is not None
-    user.is_active = False
-    db.commit()
+    # Fecha a sessão: no Postgres, uma transação aberta trava o drop_all do teardown.
+    with cli_session() as db:
+        user = db.get(User, operator_user.id)
+        assert user is not None
+        user.is_active = False
+        db.commit()
     _answers(monkeypatch, "senha-nova-op-1", "senha-nova-op-1")
     cli.main(["reset-password", "--email", operator_user.email])
     assert "DESATIVADA" in capsys.readouterr().out
