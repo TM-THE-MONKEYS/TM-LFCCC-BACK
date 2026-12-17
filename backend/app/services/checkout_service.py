@@ -40,9 +40,13 @@ _DONATION_CATEGORY_BY_PRODUCT = {
 
 
 def unit_price_for(product: Product) -> Decimal:
-    """Preço que vale no caixa: promoção, se cadastrada; senão o preço cheio."""
-    if product.promo_price is not None:
-        return quantize_money(product.promo_price)
+    """Preço que vale no caixa: promoção, se cadastrada; senão o preço cheio.
+
+    Promoção zerada ou igual ao preço cheio não conta (mesma regra que a tela mostra).
+    """
+    promo = product.promo_price
+    if promo is not None and Decimal("0") < promo < product.price:
+        return quantize_money(promo)
     return quantize_money(product.price)
 
 

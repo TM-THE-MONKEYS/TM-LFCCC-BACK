@@ -222,3 +222,12 @@ def test_cancelar_venda_inexistente(client, admin_headers):
         headers=admin_headers,
     )
     assert r.status_code == 404
+
+
+def test_promocao_zerada_nao_conta(client, admin_headers, operator_headers):
+    p = _product(client, admin_headers, price=50.0, promoPrice=0)
+    r = client.post(
+        BASE, json=_venda([{"productId": p["id"], "quantity": 1}]), headers=operator_headers
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["data"]["total"] == 50.0
