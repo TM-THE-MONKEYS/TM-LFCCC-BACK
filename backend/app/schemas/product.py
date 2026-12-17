@@ -7,6 +7,7 @@ from pydantic import Field, field_serializer, field_validator, model_validator
 from app.core.config import get_settings
 from app.core.enums import ClothingSize, ProductCategory
 from app.core.money import MoneyDecimal
+from app.core.sku import SKU_RULE_MESSAGE, is_valid_sku, normalize_sku
 from app.schemas.common import CamelModel, DatetimeISO
 
 _ALLOWED_SIZES = {s.value for s in ClothingSize}
@@ -25,7 +26,8 @@ def build_public_image_url(stored: str | None) -> str | None:
 class ProductInput(CamelModel):
     """Create product — quantity only allowed at creation."""
 
-    sku: str = Field(min_length=1, max_length=100)
+    # Opcional: vazio ou ausente → o sistema gera (ex.: CAM-0042). Regra em app.core.sku.
+    sku: str | None = Field(default=None, max_length=100)
     name: str = Field(min_length=1, max_length=255)
     description: str = Field(default="", max_length=2000)
     category: ProductCategory
@@ -39,8 +41,15 @@ class ProductInput(CamelModel):
 
     @field_validator("sku")
     @classmethod
-    def normalize_sku(cls, v: str) -> str:
-        return v.strip().upper()
+    def normalize_sku(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = normalize_sku(v)
+        if not v:
+            return None
+        if not is_valid_sku(v):
+            raise ValueError(SKU_RULE_MESSAGE)
+        return v
 
     @field_validator("sizes")
     @classmethod
@@ -83,9 +92,11 @@ class ProductPatchInput(CamelModel):
     @field_validator("sku")
     @classmethod
     def normalize_sku(cls, v: str | None) -> str | None:
+        # A regra de formato só vale quando o SKU muda (validada no service):
+        # produtos antigos podem reenviar o SKU legado sem erro.
         if v is None:
             return None
-        return v.strip().upper()
+        return normalize_sku(v)
 
     @field_validator("sizes")
     @classmethod
