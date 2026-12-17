@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/) for the p
 
 ### Added
 
+- Etiquetas: SKU gerado automaticamente pela categoria quando vier vazio (`CAM-0042`); regra do SKU (até 10 caracteres, A-Z, 0-9 e hífen) para caber no código de barras; SKU antigo fora da regra continua editável enquanto não for trocado
+- `GET /api/v1/products/by-sku/{sku}` (autenticado): busca exata usada pelo leitor de código de barras, inclui inativos
+- `python -m app.sku_tools check|fix [--apply]`: lista e corrige SKUs fora da regra
 - Request access logging middleware (`http_request` / `slow_request`) with correlation_id, duration, query **keys** only (no values/secrets)
 - `Permissions-Policy` + `Cache-Control: no-store` on API responses (uploads excluded from no-store)
 - Auth login OpenAPI summaries + `429` docs; `Retry-After: 60` on rate limit

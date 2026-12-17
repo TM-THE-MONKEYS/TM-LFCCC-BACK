@@ -87,6 +87,9 @@ class ProductRepository:
     def get_by_sku(self, sku: str) -> Product | None:
         return self.db.scalar(select(Product).where(Product.sku == sku))
 
+    def list_skus_with_prefix(self, prefix: str) -> list[str]:
+        return list(self.db.scalars(select(Product.sku).where(Product.sku.like(f"{prefix}-%"))))
+
     def create(self, product: Product) -> Product:
         self.db.add(product)
         self.db.flush()

@@ -218,7 +218,8 @@ export interface PasswordChangeInput {
 
 /** POST /products — admin (quantity só na criação) */
 export interface ProductInput {
-  sku: string;
+  /** Opcional: vazio/ausente → gerado pela categoria (CAM-0042). Até 10 chars: A-Z, 0-9 e hífen. */
+  sku?: string | null;
   name: string;
   description?: string;
   category: ProductCategory;
@@ -281,6 +282,7 @@ export interface StockPatchInput {
 // Authz:
 //   GET    /products                 → público (+ meta); sem costPrice
 //   GET    /products/{id}            → público (ativo; inativo → 404); sem costPrice
+//   GET    /products/by-sku/{sku}    → autenticado → ProductPublicResponse (busca exata do leitor; inclui inativos)
 //   GET    /products/{id}/manage     → admin → ProductResponse (incl. inativos + costPrice)
 //   POST   /products                 → admin → 201 ProductResponse
 //   PATCH  /products/{id}            → admin (sem quantity); reativa com { isActive: true }

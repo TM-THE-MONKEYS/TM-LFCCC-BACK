@@ -10,6 +10,15 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
 from app.core.database import on_commit, on_rollback
+from app.core.enums import ProductCategory
+from app.core.sku import (
+    CATEGORY_PREFIX,
+    SKU_RULE_MESSAGE,
+    format_sku,
+    is_valid_sku,
+    next_sequence,
+    normalize_sku,
+)
 from app.exceptions import ConflictError, InsufficientStockError, NotFoundError, UnprocessableError
 from app.models.product import Product
 from app.models.stock_adjustment import StockAdjustment
@@ -72,13 +81,31 @@ class ProductService:
 
     # ── Create ────────────────────────────────────────────────────────────────
 
+    def get_by_sku(self, sku: str) -> Product:
+        """Busca exata (leitor de código de barras). Inclui inativos: a tela decide."""
+        product = self._repo.get_by_sku(normalize_sku(sku))
+        if product is None:
+            raise NotFoundError(f"Nenhum produto com o código '{normalize_sku(sku)}'.")
+        return product
+
+    def generate_sku(self, category: ProductCategory) -> str:
+        """Próximo SKU livre da categoria: CAM-0001, CAM-0002…"""
+        prefix = CATEGORY_PREFIX[ProductCategory(category)]
+        number = next_sequence(prefix, self._repo.list_skus_with_prefix(prefix))
+        candidate = format_sku(prefix, number)
+        while self._repo.get_by_sku(candidate) is not None:
+            number += 1
+            candidate = format_sku(prefix, number)
+        return candidate
+
     def create(self, data: ProductInput) -> Product:
-        if self._repo.get_by_sku(data.sku) is not None:
-            raise ConflictError(f"Já existe um produto com o SKU '{data.sku}'.")
+        sku = data.sku or self.generate_sku(data.category)
+        if self._repo.get_by_sku(sku) is not None:
+            raise ConflictError(f"Já existe um produto com o SKU '{sku}'.")
         now = datetime.now(UTC)
         product = Product(
             id=str(uuid.uuid4()),
-            sku=data.sku,
+            sku=sku,
             name=data.name,
             description=data.description,
             category=data.category,
@@ -102,6 +129,8 @@ class ProductService:
         product = self.get_by_id(product_id)
         updates = data.model_dump(exclude_unset=True)
         if "sku" in updates and updates["sku"] != product.sku:
+            if not is_valid_sku(updates["sku"]):
+                raise UnprocessableError(SKU_RULE_MESSAGE)
             if self._repo.get_by_sku(updates["sku"]) is not None:
                 raise ConflictError(f"Já existe um produto com o SKU '{updates['sku']}'.")
 
