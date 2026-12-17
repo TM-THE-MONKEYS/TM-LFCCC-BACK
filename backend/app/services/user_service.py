@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import UserRole
 from app.core.logging import logger
-from app.core.security import hash_password, verify_password
+from app.core.security import set_password, verify_password
 from app.exceptions import ConflictError, NotFoundError, UnprocessableError
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
@@ -53,7 +53,7 @@ class UserService:
             raise ConflictError(
                 "Para alterar a própria senha use POST /users/me/password informando a atual."
             )
-        user.password_hash = hash_password(data.new_password)
+        set_password(user, data.new_password)
         self._repo.update(user)
         logger.info("user_password_reset actor_id=%s user_id=%s", actor.id, user.id)
         return user
@@ -64,7 +64,7 @@ class UserService:
             raise UnprocessableError("Senha atual incorreta.")
         if data.new_password == data.current_password:
             raise UnprocessableError("A nova senha deve ser diferente da atual.")
-        user.password_hash = hash_password(data.new_password)
+        set_password(user, data.new_password)
         self._repo.update(user)
         logger.info("user_password_change outcome=success user_id=%s", user.id)
         return user
